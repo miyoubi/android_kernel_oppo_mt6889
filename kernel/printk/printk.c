@@ -1014,7 +1014,8 @@ static ssize_t devkmsg_write(struct kiocb *iocb, struct iov_iter *from)
 		}
 	}
 
-	if (unlikely(strncmp("Trustonic TEE", line, 13) == 0))
+	if (unlikely(strncmp("Trustonic TEE", line, 13) == 0) ||
+	    strncmp("healthd", line, 7) == 0)
 		return len;
 
 	printk_emit(facility, level, NULL, 0, "%s", line);

@@ -760,6 +760,6 @@ ERROR_INIT_VERSION:
 	return -ENOENT;
 }
 module_init(sched_info_init);
-module_param_named(sched_info_ctrl, sched_info_ctrl, bool, 0755);
+module_param_named(sched_info_ctrl, sched_info_ctrl, bool, 0644);
 MODULE_DESCRIPTION("sched_info");
 MODULE_LICENSE("GPL v2");

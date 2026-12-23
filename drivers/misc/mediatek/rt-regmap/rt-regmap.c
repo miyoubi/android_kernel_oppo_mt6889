@@ -1488,6 +1488,10 @@ static int rt_regmap_check(struct rt_regmap_device *rd)
 	return 0;
 }
 
+static void rt_regmap_dev_release(struct device *dev)
+{
+}
+
 struct rt_regmap_device *rt_regmap_device_register_ex
 			(struct rt_regmap_properties *props,
 			 struct rt_regmap_fops *rops,
@@ -1530,6 +1534,7 @@ struct rt_regmap_device *rt_regmap_device_register_ex
 	}
 
 	dev_set_name(&rd->dev, "rt_regmap_%s", rd->props.name);
+	rd->dev.release = rt_regmap_dev_release;
 	ret = device_register(&rd->dev);
 	if (ret) {
 		pr_notice("%s device register fail(%d)\n", __func__, ret);

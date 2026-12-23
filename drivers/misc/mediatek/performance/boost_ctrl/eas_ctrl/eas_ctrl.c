@@ -279,11 +279,6 @@ static int check_boost_value(int boost_value)
 	return clamp(boost_value, MIN_BOOST_VALUE, MAX_BOOST_VALUE);
 }
 
-static int check_uclamp_value(int value)
-{
-	return clamp(value, MIN_UCLAMP_VALUE, MAX_UCLAMP_VALUE);
-}
-
 #ifdef CONFIG_SCHED_TUNE
 int update_eas_boost_value(int kicker, int cgroup_idx, int value)
 {
@@ -408,35 +403,6 @@ static int perfmgr_perfserv_prefer_idle_proc_show(struct seq_file *m, void *v)
 	for (i = 0; i < NR_CGROUP; i++)
 		seq_printf(m, "%d\n",
 		test_bit(EAS_PREFER_IDLE_KIR_PERF, &prefer_idle[i]));
-
-	return 0;
-}
-
-static ssize_t perfmgr_boot_boost_proc_write(
-		struct file *filp, const char *ubuf,
-		size_t cnt, loff_t *pos)
-{
-	int cgroup = 0, data = 0;
-
-	int rv = check_group_proc_write(&cgroup, &data, ubuf, cnt);
-
-	if (rv != 0)
-		return rv;
-
-	data = check_uclamp_value(data);
-
-	if (cgroup >= 0 && cgroup < NR_CGROUP)
-		update_eas_uclamp_min(EAS_UCLAMP_KIR_BOOT, cgroup, data);
-
-	return cnt;
-}
-
-static int perfmgr_boot_boost_proc_show(struct seq_file *m, void *v)
-{
-	int i;
-
-	for (i = 0; i < NR_CGROUP; i++)
-		seq_printf(m, "%d\n", uclamp_min[i][EAS_UCLAMP_KIR_BOOT]);
 
 	return 0;
 }
@@ -744,7 +710,6 @@ PROC_FOPS_RW(cpu_prefer);
 PROC_FOPS_RW(perfserv_fg_boost);
 PROC_FOPS_RW(perfserv_bg_boost);
 PROC_FOPS_RW(perfserv_ta_boost);
-PROC_FOPS_RW(boot_boost);
 PROC_FOPS_RO(current_fg_boost);
 PROC_FOPS_RW(debug_fg_boost);
 PROC_FOPS_RO(current_bg_boost);
@@ -804,7 +769,6 @@ int eas_ctrl_init(struct proc_dir_entry *parent)
 		PROC_ENTRY(debug_bg_boost),
 		PROC_ENTRY(current_ta_boost),
 		PROC_ENTRY(debug_ta_boost),
-		PROC_ENTRY(boot_boost),
 #endif
 	};
 

@@ -1558,8 +1558,10 @@ static struct platform_driver g_stAF_Driver = {
 #endif
 	} };
 
+#ifndef CONFIG_OF
 static struct platform_device g_stAF_device = {
 	.name = PLATFORM_DRIVER_NAME, .id = 0, .dev = {} };
+#endif
 
 static int __init MAINAF_i2C_init(void)
 {
@@ -1567,10 +1569,12 @@ static int __init MAINAF_i2C_init(void)
 	i2c_register_board_info(LENS_I2C_BUSNUM, &kd_lens_dev, 1);
 #endif
 
+#ifndef CONFIG_OF
 	if (platform_device_register(&g_stAF_device)) {
 		LOG_INF("failed to register AF driver\n");
 		return -ENODEV;
 	}
+#endif
 
 	if (platform_driver_register(&g_stAF_Driver)) {
 		LOG_INF("Failed to register AF driver\n");
@@ -1583,7 +1587,9 @@ static int __init MAINAF_i2C_init(void)
 static void __exit MAINAF_i2C_exit(void)
 {
 	platform_driver_unregister(&g_stAF_Driver);
+#ifndef CONFIG_OF
 	platform_device_unregister(&g_stAF_device);
+#endif
 }
 module_init(MAINAF_i2C_init);
 module_exit(MAINAF_i2C_exit);

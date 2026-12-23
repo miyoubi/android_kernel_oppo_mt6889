@@ -1232,11 +1232,16 @@ static struct file_operations mag_para_fops = {
 	.read = mag_para_read_proc,
 };
 
+static bool mag_para_inited;
+
 static int oplus_mag_para_init(void)
 {
 	int rc = 0;
 	struct proc_dir_entry *pentry = NULL;
 	struct proc_dir_entry *proc_mag_para = NULL;
+
+	if (mag_para_inited)
+		return 0;
 
 	pr_info("%s call\n", __func__);
 
@@ -1256,6 +1261,8 @@ static int oplus_mag_para_init(void)
 		rc = -EFAULT;
 		goto exit;
 	}
+
+	mag_para_inited = true;
 
 exit:
 	return rc;

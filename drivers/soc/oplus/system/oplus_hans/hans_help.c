@@ -212,7 +212,7 @@ void send_signal_handler(void *data, int sig, struct task_struct *killer, struct
 		&& (sig == SIGKILL || sig == SIGTERM || sig == SIGABRT || sig == SIGQUIT
 		    || sig == SIGSEGV || sig == SIGIO)) {
 		if (hans_report(SIGNAL, task_tgid_nr(killer), task_uid(killer).val, task_tgid_nr(dst), task_uid(dst).val, "signal", -1) == HANS_ERROR) {
-			printk(KERN_ERR "HANS: report signal-freeze failed, sig = %d, caller = %d, target_uid = %d\n", sig, task_tgid_nr(killer), task_uid(dst).val);
+			printk_ratelimited(KERN_ERR "HANS: report signal-freeze failed, sig = %d, caller = %d, target_uid = %d\n", sig, task_tgid_nr(killer), task_uid(dst).val);
 		}
 	}
 

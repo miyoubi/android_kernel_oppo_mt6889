@@ -729,9 +729,21 @@ static void sec_set_kernel_grip_para(int para)
     return;
 }
 
+static bool sec_irq_disabled(struct chip_data_s6sy792 *chip_info)
+{
+    struct irq_data *irq_data;
+
+    if (!chip_info->irq_requested || chip_info->client->irq <= 0)
+        return false;
+
+    irq_data = irq_get_irq_data(chip_info->client->irq);
+    return irq_data && irqd_irq_disabled(irq_data);
+}
+
 static int sec_reset(void *chip_data)
 {
     int ret = -1;
+    bool was_disabled;
     struct chip_data_s6sy792 *chip_info = (struct chip_data_s6sy792 *)chip_data;
 
     TPD_INFO("%s is called\n", __func__);
@@ -739,7 +751,9 @@ static int sec_reset(void *chip_data)
         return 0;
     }
 
-    disable_irq_nosync(chip_info->client->irq);
+    was_disabled = sec_irq_disabled(chip_info);
+    if (!was_disabled)
+        disable_irq_nosync(chip_info->client->irq);
 
     if (gpio_is_valid(chip_info->hw_res->reset_gpio)) {    //rsted by rst pin
         TPD_INFO("reset by pull down rst pin");
@@ -755,7 +769,8 @@ static int sec_reset(void *chip_data)
     ret = touch_i2c_write_block(chip_info->client, SEC_CMD_SENSE_ON, 0, NULL);
     TPD_INFO("%s: write sense on %s\n", __func__, (ret < 0) ? "failed" : "success");
 
-    enable_irq(chip_info->client->irq);
+    if (!was_disabled)
+        enable_irq(chip_info->client->irq);
     sec_set_kernel_grip_para(chip_info->kernel_grip_para);
 	sec_set_grip_touch_direction(chip_info->touch_direction);
 
@@ -824,11 +839,11 @@ static int sec_power_control(void *chip_data, bool enable)
         chip_info->is_power_down = false;
         sec_set_kernel_grip_para(chip_info->kernel_grip_para);
 	sec_set_grip_touch_direction(chip_info->touch_direction);
-        if (chip_info->irq_requested) {
+        if (sec_irq_disabled(chip_info)) {
             enable_irq(chip_info->client->irq);
         }
     } else {
-        if (chip_info->irq_requested) {
+        if (!sec_irq_disabled(chip_info)) {
             disable_irq_nosync(chip_info->client->irq);
         }
 

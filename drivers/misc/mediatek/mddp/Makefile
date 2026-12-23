@@ -2,7 +2,7 @@ obj-$(CONFIG_MTK_MDDP_SUPPORT) += mddp.o
 
 ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/
 ccflags-y += -I$(srctree)/drivers/misc/mediatek/mddp/include/
-ccflags-y += -Wno-default-const-init-var-unsafe
+ccflags-y += $(call cc-option,-Wno-default-const-init-var-unsafe)
 mddp-y	+= ctrl/mddp_if.o
 mddp-y	+= ctrl/mddp_sm.o
 mddp-y	+= ctrl/mddpwh_sm.o

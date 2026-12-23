@@ -734,7 +734,7 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
 		snprintf(name, sizeof(name), "mbox%d_base", mbox);
 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
 		if (IS_ERR_OR_NULL(res)) {
-			pr_info("MBOX %s:get resource %s failed!\n",
+			pr_debug("MBOX %s:get resource %s failed!\n",
 				__func__, name);
 		} else {
 			minfo->base = devm_ioremap_resource(dev, res);
@@ -748,7 +748,7 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
 		snprintf(name, sizeof(name), "mbox%d_init", mbox);
 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
 		if (IS_ERR_OR_NULL(res)) {
-			pr_info("MBOX %s:get resource %s failed!\n",
+			pr_debug("MBOX %s:get resource %s failed!\n",
 				__func__, name);
 		} else {
 			minfo->init_base_reg = devm_ioremap_resource(dev, res);
@@ -759,7 +759,7 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
 		snprintf(name, sizeof(name), "mbox%d_set", mbox);
 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
 		if (IS_ERR_OR_NULL(res)) {
-			pr_info("MBOX %s:get resource %s failed!\n",
+			pr_debug("MBOX %s:get resource %s failed!\n",
 				__func__, name);
 		} else {
 			minfo->set_irq_reg = devm_ioremap_resource(dev, res);
@@ -772,7 +772,7 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
 		snprintf(name, sizeof(name), "mbox%d_clr", mbox);
 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
 		if (IS_ERR_OR_NULL(res)) {
-			pr_info("MBOX %s:get resource %s failed!\n",
+			pr_debug("MBOX %s:get resource %s failed!\n",
 				__func__, name);
 		} else {
 			minfo->clr_irq_reg = devm_ioremap_resource(dev, res);
@@ -785,7 +785,7 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
 		snprintf(name, sizeof(name), "mbox%d_send", mbox);
 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
 		if (IS_ERR_OR_NULL(res)) {
-			pr_info("MBOX %s:get resource %s failed!\n",
+			pr_debug("MBOX %s:get resource %s failed!\n",
 				__func__, name);
 		} else {
 			minfo->send_status_reg = devm_ioremap_resource(dev, res);
@@ -798,7 +798,7 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
 		snprintf(name, sizeof(name), "mbox%d_recv", mbox);
 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
 		if (IS_ERR_OR_NULL(res)) {
-			pr_info("MBOX %s:get resource %s failed!\n",
+			pr_debug("MBOX %s:get resource %s failed!\n",
 				__func__, name);
 		} else {
 			minfo->recv_status_reg = devm_ioremap_resource(dev, res);

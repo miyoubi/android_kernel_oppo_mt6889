@@ -1751,7 +1751,7 @@ static int mt_i2c_probe(struct platform_device *pdev)
 		i2c->i2c_pll_info->clk_mux = devm_clk_get(&pdev->dev, "mux");
 		if (IS_ERR(i2c->i2c_pll_info->clk_mux)) {
 			i2c->i2c_pll_info->clk_mux = NULL;
-			dev_info(&pdev->dev, "cannot get mux clock\n");
+			dev_dbg(&pdev->dev, "cannot get mux clock\n");
 		} else
 			dev_info(&pdev->dev,
 				"i2c%d has the relevant clk_mux clk.\n",
@@ -1762,7 +1762,7 @@ static int mt_i2c_probe(struct platform_device *pdev)
 			devm_clk_get(&pdev->dev, "p_main");
 		if (IS_ERR(i2c->i2c_pll_info->clk_p_main)) {
 			i2c->i2c_pll_info->clk_p_main = NULL;
-			dev_info(&pdev->dev, "cannot get p_main clock\n");
+			dev_dbg(&pdev->dev, "cannot get p_main clock\n");
 		} else
 			dev_info(&pdev->dev,
 				"i2c%d has the relevant clk_p_main clk.\n",
@@ -1773,7 +1773,7 @@ static int mt_i2c_probe(struct platform_device *pdev)
 			devm_clk_get(&pdev->dev, "p_univ");
 		if (IS_ERR(i2c->i2c_pll_info->clk_p_univ)) {
 			i2c->i2c_pll_info->clk_p_univ = NULL;
-			dev_info(&pdev->dev, "cannot get p_univ clock\n");
+			dev_dbg(&pdev->dev, "cannot get p_univ clock\n");
 		} else
 			dev_info(&pdev->dev,
 				"i2c%d has the relevant clk_p_univ clk.\n",

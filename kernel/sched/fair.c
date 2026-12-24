@@ -5170,9 +5170,26 @@ set_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 static struct sched_entity *
 pick_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *curr)
 {
-	(void)curr;
+	struct sched_entity *se;
 
-	return pick_eevdf(cfs_rq, true);
+	se = pick_eevdf(cfs_rq, true);
+	if (se)
+		return se;
+
+	/*
+	 * pick_eevdf() can return NULL when no entity is currently
+	 * eligible, which can happen transiently after placement or
+	 * reweight changes move the average. The 4.19
+	 * pick_next_task_fair() descent requires a non-NULL entity
+	 * whenever nr_running > 0, so fall back to the first entity
+	 * in the tree (or curr) instead of dereferencing NULL.
+	 */
+	WARN_ON_ONCE(1);
+	se = __pick_first_entity(cfs_rq);
+	if (se)
+		return se;
+
+	return curr;
 }
 
 static bool check_cfs_rq_runtime(struct cfs_rq *cfs_rq);

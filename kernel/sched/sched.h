@@ -511,6 +511,7 @@ struct cfs_rq {
 	unsigned long		runnable_weight;
 	unsigned int		nr_running;
 	unsigned int		h_nr_running;
+	unsigned int		h_nr_runnable;
 
 	u64			exec_clock;
 	u64			min_vruntime;
@@ -727,7 +728,13 @@ static inline long se_weight(struct sched_entity *se)
 
 static inline long se_runnable(struct sched_entity *se)
 {
-	return scale_load_down(se->runnable_weight);
+	if (se->sched_delayed)
+		return false;
+
+	if (entity_is_task(se))
+		return !!se->on_rq;
+	else
+		return se->runnable_weight;
 }
 
 static inline bool sched_asym_prefer(int a, int b)

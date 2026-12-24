@@ -3383,13 +3383,21 @@ account_entity_dequeue(struct cfs_rq *cfs_rq, struct sched_entity *se)
 } while (0)
 
 #ifdef CONFIG_SMP
+#define __update_sa(sa, name, delta_avg, delta_sum) do {	\
+	add_positive(&(sa)->name##_avg, delta_avg);		\
+	add_positive(&(sa)->name##_sum, delta_sum);		\
+	(sa)->name##_sum = max_t(typeof((sa)->name##_sum),	\
+				 (sa)->name##_sum,		\
+				 (sa)->name##_avg * PELT_MIN_DIVIDER); \
+} while (0)
+
 static inline void
 enqueue_runnable_avg(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
 	cfs_rq->runnable_weight += se->runnable_weight;
 
-	cfs_rq->avg.runnable_avg += se->avg.runnable_avg;
-	cfs_rq->avg.runnable_sum += se_runnable(se) * se->avg.runnable_sum;
+	__update_sa(&cfs_rq->avg, runnable, se->avg.runnable_avg,
+		    se_runnable(se) * se->avg.runnable_sum);
 }
 
 static inline void
@@ -3397,23 +3405,22 @@ dequeue_runnable_avg(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
 	cfs_rq->runnable_weight -= se->runnable_weight;
 
-	sub_positive(&cfs_rq->avg.runnable_avg, se->avg.runnable_avg);
-	sub_positive(&cfs_rq->avg.runnable_sum,
-		     se_runnable(se) * se->avg.runnable_sum);
+	__update_sa(&cfs_rq->avg, runnable, -se->avg.runnable_avg,
+		    se_runnable(se) * -se->avg.runnable_sum);
 }
 
 static inline void
 enqueue_load_avg(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
-	cfs_rq->avg.load_avg += se->avg.load_avg;
-	cfs_rq->avg.load_sum += se_weight(se) * se->avg.load_sum;
+	__update_sa(&cfs_rq->avg, load, se->avg.load_avg,
+		    se_weight(se) * se->avg.load_sum);
 }
 
 static inline void
 dequeue_load_avg(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
-	sub_positive(&cfs_rq->avg.load_avg, se->avg.load_avg);
-	sub_positive(&cfs_rq->avg.load_sum, se_weight(se) * se->avg.load_sum);
+	__update_sa(&cfs_rq->avg, load, -se->avg.load_avg,
+		    se_weight(se) * -se->avg.load_sum);
 }
 #else
 static inline void
@@ -3443,11 +3450,10 @@ static void reweight_entity(struct cfs_rq *cfs_rq, struct sched_entity *se,
 
 #ifdef CONFIG_SMP
 	do {
-		u32 divider = LOAD_AVG_MAX - 1024 + se->avg.period_contrib;
+		u32 divider = get_pelt_divider(&se->avg);
 
 		se->avg.load_avg = div_u64(se_weight(se) * se->avg.load_sum, divider);
-		se->avg.runnable_avg =
-			div_u64(se_runnable(se) * se->avg.runnable_sum, divider);
+		se->avg.runnable_avg = div_u64(se->avg.runnable_sum, divider);
 	} while (0);
 #endif
 
@@ -3684,6 +3690,12 @@ static inline int throttled_hierarchy(struct cfs_rq *cfs_rq);
  * Recomputes the group entity based on the current state of its group
  * runqueue.
  */
+static inline void se_update_runnable(struct sched_entity *se)
+{
+	if (!entity_is_task(se))
+		se->runnable_weight = se->my_q->h_nr_runnable;
+}
+
 static void update_cfs_group(struct sched_entity *se)
 {
 	struct cfs_rq *gcfs_rq = group_cfs_rq(se);
@@ -3702,7 +3714,7 @@ static void update_cfs_group(struct sched_entity *se)
 		return;
 #else
 	shares   = calc_group_shares(gcfs_rq);
-	runnable = calc_group_runnable(gcfs_rq, shares);
+	runnable = gcfs_rq->h_nr_runnable;
 #endif
 
 	reweight_entity(cfs_rq_of(se), se, shares, runnable);
@@ -3919,69 +3931,22 @@ update_tg_cfs_util(struct cfs_rq *cfs_rq, struct sched_entity *se, struct cfs_rq
 static inline void
 update_tg_cfs_runnable(struct cfs_rq *cfs_rq, struct sched_entity *se, struct cfs_rq *gcfs_rq)
 {
-	long delta_avg, running_sum, runnable_sum = gcfs_rq->prop_runnable_sum;
-	unsigned long runnable_avg, load_avg;
-	u64 runnable_load_sum, load_sum = 0;
+	long delta_avg = gcfs_rq->avg.runnable_avg - se->avg.runnable_avg;
+	u64 new_sum;
+	u32 divider;
 	s64 delta_sum;
 
-	if (!runnable_sum)
+	if (!delta_avg)
 		return;
 
-	gcfs_rq->prop_runnable_sum = 0;
+	divider = get_pelt_divider(&cfs_rq->avg);
 
-	if (runnable_sum >= 0) {
-		/*
-		 * Add runnable; clip at LOAD_AVG_MAX. Reflects that until
-		 * the CPU is saturated running == runnable.
-		 */
-		runnable_sum += se->avg.load_sum;
-		runnable_sum = min(runnable_sum, (long)LOAD_AVG_MAX);
-	} else {
-		/*
-		 * Estimate the new unweighted runnable_sum of the gcfs_rq by
-		 * assuming all tasks are equally runnable.
-		 */
-		if (scale_load_down(gcfs_rq->load.weight)) {
-			load_sum = div_s64(gcfs_rq->avg.load_sum,
-				scale_load_down(gcfs_rq->load.weight));
-		}
+	se->avg.runnable_avg = gcfs_rq->avg.runnable_avg;
+	new_sum = (u64)se->avg.runnable_avg * divider;
+	delta_sum = (s64)new_sum - (s64)se->avg.runnable_sum;
+	se->avg.runnable_sum = new_sum;
 
-		/* But make sure to not inflate se's runnable */
-		runnable_sum = min(se->avg.load_sum, load_sum);
-	}
-
-	/*
-	 * runnable_sum can't be lower than running_sum
-	 * Rescale running sum to be in the same range as runnable sum
-	 * running_sum is in [0 : LOAD_AVG_MAX <<  SCHED_CAPACITY_SHIFT]
-	 * runnable_sum is in [0 : LOAD_AVG_MAX]
-	 */
-	running_sum = se->avg.util_sum >> SCHED_CAPACITY_SHIFT;
-	runnable_sum = max(runnable_sum, running_sum);
-
-	load_sum = (s64)se_weight(se) * runnable_sum;
-	load_avg = div_s64(load_sum, LOAD_AVG_MAX);
-
-	delta_sum = load_sum - (s64)se_weight(se) * se->avg.load_sum;
-	delta_avg = load_avg - se->avg.load_avg;
-
-	se->avg.load_sum = runnable_sum;
-	se->avg.load_avg = load_avg;
-	add_positive(&cfs_rq->avg.load_avg, delta_avg);
-	add_positive(&cfs_rq->avg.load_sum, delta_sum);
-
-	runnable_load_sum = (s64)se_runnable(se) * runnable_sum;
-	runnable_avg = div_s64(runnable_load_sum, LOAD_AVG_MAX);
-	delta_sum = runnable_load_sum - se_weight(se) * se->avg.runnable_sum;
-	delta_avg = runnable_avg - se->avg.runnable_avg;
-
-	se->avg.runnable_sum = runnable_load_sum;
-	se->avg.runnable_avg = runnable_avg;
-
-	if (se->on_rq) {
-		add_positive(&cfs_rq->avg.runnable_avg, delta_avg);
-		add_positive(&cfs_rq->avg.runnable_sum, delta_sum);
-	}
+	__update_sa(&cfs_rq->avg, runnable, delta_avg, delta_sum);
 }
 
 static inline void add_tg_cfs_propagate(struct cfs_rq *cfs_rq, long runnable_sum)
@@ -4755,6 +4720,7 @@ enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 	 *   - Add its new weight to cfs_rq->load.weight
 	 */
 	update_load_avg(cfs_rq, se, UPDATE_TG | DO_ATTACH);
+	se_update_runnable(se);
 	update_cfs_group(se);
 	enqueue_runnable_avg(cfs_rq, se);
 	account_entity_enqueue(cfs_rq, se);
@@ -4858,6 +4824,7 @@ dequeue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 	 *     of its group cfs_rq.
 	 */
 	update_load_avg(cfs_rq, se, UPDATE_TG);
+	se_update_runnable(se);
 	dequeue_runnable_avg(cfs_rq, se);
 
 	update_stats_dequeue(cfs_rq, se, flags);
@@ -5336,6 +5303,7 @@ static void throttle_cfs_rq(struct cfs_rq *cfs_rq)
 		if (dequeue)
 			dequeue_entity(qcfs_rq, se, DEQUEUE_SLEEP);
 		qcfs_rq->h_nr_running -= task_delta;
+		qcfs_rq->h_nr_runnable -= task_delta;
 
 		if (qcfs_rq->load.weight)
 			dequeue = 0;
@@ -5403,6 +5371,7 @@ void unthrottle_cfs_rq(struct cfs_rq *cfs_rq)
 		if (enqueue)
 			enqueue_entity(cfs_rq, se, ENQUEUE_WAKEUP);
 		cfs_rq->h_nr_running += task_delta;
+		cfs_rq->h_nr_runnable += task_delta;
 
 		if (cfs_rq_throttled(cfs_rq))
 			break;
@@ -6074,10 +6043,10 @@ static inline void update_overutilized_status(struct rq *rq) { }
  */
 static void set_delayed(struct sched_entity *se)
 {
-	/* 4.19 has no separate h_nr_runnable accounting; the entity
-	 * stays counted in h_nr_running while delayed, matching its
-	 * still-queued state. Only the flag is tracked here. */
 	se->sched_delayed = 1;
+
+	for_each_sched_entity(se)
+		cfs_rq_of(se)->h_nr_runnable--;
 }
 
 static void __clear_delayed(struct sched_entity *se)
@@ -6088,6 +6057,9 @@ static void __clear_delayed(struct sched_entity *se)
 static void clear_delayed(struct sched_entity *se)
 {
 	__clear_delayed(se);
+
+	for_each_sched_entity(se)
+		cfs_rq_of(se)->h_nr_runnable++;
 }
 
 static void requeue_delayed_task(struct cfs_rq *cfs_rq, struct sched_entity *se)
@@ -6169,6 +6141,7 @@ enqueue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 		if (cfs_rq_throttled(cfs_rq))
 			break;
 		cfs_rq->h_nr_running++;
+		cfs_rq->h_nr_runnable++;
 
 		flags = ENQUEUE_WAKEUP;
 	}
@@ -6178,6 +6151,7 @@ enqueue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 	for_each_sched_entity(se) {
 		cfs_rq = cfs_rq_of(se);
 		cfs_rq->h_nr_running++;
+		cfs_rq->h_nr_runnable++;
 
 		if (cfs_rq_throttled(cfs_rq))
 			break;
@@ -6277,6 +6251,7 @@ static void dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 		if (cfs_rq_throttled(cfs_rq))
 			break;
 		cfs_rq->h_nr_running--;
+		cfs_rq->h_nr_runnable--;
 
 		/* Don't dequeue parent if it has other entities besides us */
 		if (cfs_rq->load.weight) {
@@ -6303,6 +6278,7 @@ static void dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags)
 	for_each_sched_entity(se) {
 		cfs_rq = cfs_rq_of(se);
 		cfs_rq->h_nr_running--;
+		cfs_rq->h_nr_runnable--;
 
 		if (cfs_rq_throttled(cfs_rq))
 			break;

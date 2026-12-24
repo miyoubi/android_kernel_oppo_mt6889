@@ -195,6 +195,25 @@ static void check_hw_info(void);
 #endif
 #define SECURE_TIMER_WORK_QUEUE "SecTimerCbWq"
 
+/* Optional GPIOs may be absent from DT and are stored as negative values. */
+static void pn544_gpio_set_value(unsigned int gpio, int value)
+{
+    if (gpio_is_valid((int)gpio))
+        gpio_set_value(gpio, value);
+}
+
+static int pn544_gpio_get_value(unsigned int gpio)
+{
+    return gpio_is_valid((int)gpio) ? gpio_get_value(gpio) : 0;
+}
+
+static int pn544_gpio_direction_output(unsigned int gpio, int value)
+{
+    if (!gpio_is_valid((int)gpio))
+        return 0;
+    return gpio_direction_output(gpio, value);
+}
+
 //#ifndef OPLUS_FEATURE_NFC_BRING_UP
 //Add for :when phone is in sleep,wakeup AP
 static void pn544_enable_irq(struct pn544_dev *pn544_dev) {
@@ -759,9 +778,9 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
                 p61_update_access_state(pn544_dev, P61_STATE_WIRED, false);
             }
 #ifdef ISO_RST
-            gpio_set_value(pn544_dev->iso_rst_gpio, 0);
+            pn544_gpio_set_value(pn544_dev->iso_rst_gpio, 0);
             msleep(50);
-            gpio_set_value(pn544_dev->iso_rst_gpio, 1);
+            pn544_gpio_set_value(pn544_dev->iso_rst_gpio, 1);
             msleep(50);
             pr_info("%s ISO RESET from DWP DONE\n", __func__);
 #endif
@@ -841,7 +860,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
                 }
                 #endif
                 /* pull the gpio to high once NFCC is power on*/
-                gpio_set_value(pn544_dev->ese_pwr_gpio, 1);
+                pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 1);
 
                 /* Delay (10ms) after SVDD_PWR_ON to allow JCOP to bootup (5ms jcop boot time + 5ms guard time) */
                 usleep_range(10000, 12000);
@@ -886,7 +905,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
                 if (!(current_state & P61_STATE_WIRED) && !(pn544_dev->secure_timer_cnt))
                 {
 #ifndef JCOP_4X_VALIDATION
-                    gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
+                    pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
                     /* Delay (2.5ms) after SVDD_PWR_OFF for the shutdown settlement time */
                     usleep_range(2500, 3000);
 #endif
@@ -920,7 +939,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
 
                       if (!(pn544_dev->secure_timer_cnt)) {
 #ifndef JCOP_4X_VALIDATION
-                          gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
+                          pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
                           /* Delay (2.5ms) after SVDD_PWR_OFF for the shutdown settlement time */
                           usleep_range(2500, 3000);
 #endif
@@ -951,7 +970,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
                       if(pn544_dev->chip_pwr_scheme == PN80T_LEGACY_PWR_SCHEME)
                       {
 #ifndef JCOP_4X_VALIDATION
-                          gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
+                          pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
 #endif
                           svdd_sync_onoff(pn544_dev->nfc_service_pid, P61_STATE_SPI_SVDD_SYNC_END);
                           pr_info("PN80T legacy ese_pwr_gpio off %s", __func__);
@@ -989,12 +1008,12 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
                 {
                     svdd_sync_onoff(pn544_dev->nfc_service_pid, P61_STATE_SPI_SVDD_SYNC_START);
 #ifndef JCOP_4X_VALIDATION
-                    gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
+                    pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
 #endif
                     svdd_sync_onoff(pn544_dev->nfc_service_pid, P61_STATE_SPI_SVDD_SYNC_END);
                     msleep(10);
-                    if(!gpio_get_value(pn544_dev->ese_pwr_gpio))
-                        gpio_set_value(pn544_dev->ese_pwr_gpio, 1);
+                    if(!pn544_gpio_get_value(pn544_dev->ese_pwr_gpio))
+                        pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 1);
                     msleep(10);
                 }
             } else {
@@ -1027,7 +1046,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
                     }
                     #endif
                     /* pull the gpio to high once NFCC is power on*/
-                    gpio_set_value(pn544_dev->ese_pwr_gpio, 1);
+                    pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 1);
 
                     /* Delay (10ms) after SVDD_PWR_ON to allow JCOP to bootup (5ms jcop boot time + 5ms guard time) */
                     usleep_range(10000, 12000);
@@ -1077,9 +1096,9 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
                 p61_update_access_state(pn544_dev, P61_STATE_SPI_PRIO, false);
             }
 #ifdef ISO_RST
-            gpio_set_value(pn544_dev->iso_rst_gpio, 0);
+            pn544_gpio_set_value(pn544_dev->iso_rst_gpio, 0);
             msleep(50);
-            gpio_set_value(pn544_dev->iso_rst_gpio, 1);
+            pn544_gpio_set_value(pn544_dev->iso_rst_gpio, 1);
             msleep(50);
             pr_info("%s ISO RESET from SPI DONE\n", __func__);
 #endif
@@ -1134,7 +1153,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
                     }
                 }
                 if((current_state & (P61_STATE_SPI|P61_STATE_SPI_PRIO)) == 0 && (pn544_dev->chip_pwr_scheme == PN67T_PWR_SCHEME))
-                    gpio_set_value(pn544_dev->ese_pwr_gpio, 1);
+                    pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 1);
             } else {
                 pr_info("%s : P61_SET_WIRED_ACCESS -  enabling failed \n", __func__);
                 p61_access_unlock(pn544_dev);
@@ -1147,7 +1166,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
                 if((current_state & (P61_STATE_SPI|P61_STATE_SPI_PRIO)) == 0 && (pn544_dev->chip_pwr_scheme == PN67T_PWR_SCHEME))
                 {
                     svdd_sync_onoff(pn544_dev->nfc_service_pid, P61_STATE_SPI_SVDD_SYNC_START);
-                    gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
+                    pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
                     svdd_sync_onoff(pn544_dev->nfc_service_pid, P61_STATE_SPI_SVDD_SYNC_END);
                 }
             } else {
@@ -1163,7 +1182,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
              if(pn544_dev->chip_pwr_scheme == PN67T_PWR_SCHEME)
              {
                  svdd_sync_onoff(pn544_dev->nfc_service_pid, P61_STATE_SPI_SVDD_SYNC_START);
-                 gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
+                 pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
                  svdd_sync_onoff(pn544_dev->nfc_service_pid, P61_STATE_SPI_SVDD_SYNC_END);
              }
         }
@@ -1171,7 +1190,7 @@ long  pn544_dev_ioctl(struct file *filp, unsigned int cmd,
         {
             pr_info("%s : P61_ESE_GPIO_HIGH  \n", __func__);
             if(pn544_dev->chip_pwr_scheme == PN67T_PWR_SCHEME)
-            gpio_set_value(pn544_dev->ese_pwr_gpio, 1);
+            pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 1);
         }
         else if(arg == 4)
         {
@@ -1234,7 +1253,7 @@ static void secure_timer_workqueue(struct work_struct *Wq)
   if((current_state & (P61_STATE_SPI|P61_STATE_SPI_PRIO)) == 0)
   {
       printk( KERN_INFO "secure_timer_callback: make se_pwer_gpio low, state = %d", current_state);
-      gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
+      pn544_gpio_set_value(pn544_dev->ese_pwr_gpio, 0);
       /* Delay (2.5ms) after SVDD_PWR_OFF for the shutdown settlement time */
       usleep_range(2500, 3000);
       #ifndef VEN_ALWAYS_ON
@@ -1796,7 +1815,7 @@ static int pn544_probe(struct i2c_client *client,
         goto err_firm;
     }
     #endif
-    ret = gpio_direction_output(pn544_dev->ese_pwr_gpio, 0);
+    ret = pn544_gpio_direction_output(pn544_dev->ese_pwr_gpio, 0);
     if (ret < 0) {
         pr_err("%s : not able to set ese_pwr gpio as output\n", __func__);
         goto err_ese_pwr;
@@ -1810,7 +1829,7 @@ static int pn544_probe(struct i2c_client *client,
         }
     }
 #ifdef ISO_RST
-    ret = gpio_direction_output(pn544_dev->iso_rst_gpio, 0);
+    ret = pn544_gpio_direction_output(pn544_dev->iso_rst_gpio, 0);
     if (ret < 0) {
         pr_err("%s : not able to set iso rst gpio as output\n", __func__);
         goto err_iso_rst;
@@ -1843,7 +1862,7 @@ static int pn544_probe(struct i2c_client *client,
     #endif
 #ifdef ISO_RST
     /* Setting ISO RESET pin high to power ESE during init */
-    gpio_set_value(pn544_dev->iso_rst_gpio, 1);
+    pn544_gpio_set_value(pn544_dev->iso_rst_gpio, 1);
 #endif
     /* request irq.  the irq is set whenever the chip has data available
      * for reading.  it is cleared when all data has been read.

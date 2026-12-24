@@ -514,6 +514,12 @@ struct cfs_rq {
 
 	u64			exec_clock;
 	u64			min_vruntime;
+
+	/* EEVDF avg_vruntime tracking (mainline 6.6+) */
+	u64			zero_vruntime;
+	s64			sum_w_vruntime;
+	u64			sum_weight;
+	unsigned int		sum_shift;
 #ifndef CONFIG_64BIT
 	u64			min_vruntime_copy;
 #endif

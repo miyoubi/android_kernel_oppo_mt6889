@@ -498,6 +498,11 @@ struct sched_entity {
 	u64				exec_start;
 	u64				sum_exec_runtime;
 	u64				vruntime;
+	/* EEVDF request/placement state (mainline 6.6+) */
+	u64				deadline;
+	s64				vlag;
+	u64				vprot;
+	u64				slice;
 	u64				prev_sum_exec_runtime;
 
 	u64				nr_migrations;

@@ -160,7 +160,7 @@ SCHED_FEAT(SCHED_MTK_EAS, false)
 /*
  * Request max frequency from schedutil whenever a RT task is running.
  */
-SCHED_FEAT(SUGOV_RT_MAX_FREQ, false)
+SCHED_FEAT(SUGOV_RT_MAX_FREQ, true)
 
 /*
  * Apply schedtune boost hold to tasks of all sched classes.

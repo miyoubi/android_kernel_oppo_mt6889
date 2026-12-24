@@ -253,7 +253,7 @@ extern bool is_task_util_over(struct task_struct *task, int threshold);
 bool sched_assist_task_misfit(struct task_struct *task, int cpu, int flag);
 extern bool oplus_rt_new_idle_balance(struct rq *this_rq, u64 wallclock);
 #else
-inline bool sched_assist_task_misfit(struct task_struct *task, int cpu, int flag) { return false; }
+static inline bool sched_assist_task_misfit(struct task_struct *task, int cpu, int flag) { return false; }
 static inline bool oplus_rt_new_idle_balance(struct rq *this_rq, u64 wallclock) { return false; }
 #endif
 

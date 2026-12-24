@@ -95,10 +95,10 @@ static void ipi_timeout_dump(struct mtk_ipi_device *ipidev, int ipi_id)
 
 	spin_lock_irqsave(&ipidev->lock_monitor, flags);
 
-	pr_err("Error: %s IPI %d timeout at %lld (last done is IPI %d)\n",
+	pr_err_ratelimited("Error: %s IPI %d timeout at %lld (last done is IPI %d)\n",
 		 ipidev->name, ipi_id, cpu_clock(0), ipidev->ipi_last_done);
 
-	pr_err("IPI %d: seqno=%d, state=%d, t%d=%lld, t%d=%lld, t%d=%lld (trysend %d, polling %d\n",
+	pr_err_ratelimited("IPI %d: seqno=%d, state=%d, t%d=%lld, t%d=%lld, t%d=%lld (trysend %d, polling %d\n",
 		ipi_id, chan->ipi_seqno, chan->ipi_stage,
 		chan->ipi_record[0].idx, chan->ipi_record[0].ts,
 		chan->ipi_record[1].idx, chan->ipi_record[1].ts,

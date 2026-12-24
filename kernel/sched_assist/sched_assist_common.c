@@ -2982,3 +2982,100 @@ void sched_assist_im_systrace_c(struct task_struct *tsk, int tst_type)
 #endif
 
 device_initcall(oplus_sched_assist_init);
+
+#ifndef CONFIG_SCHED_WALT
+/*
+ * Slide boost is WALT-based (both slide variants). With WALT off, provide
+ * the sysctls and no-op stubs so sysctl/tune/fair callers still link;
+ * the feature is disabled (boost load always 0, no placement changes).
+ */
+int sysctl_slide_boost_enabled = 0;
+int sysctl_boost_task_threshold = 51;
+int sysctl_frame_rate = 60;
+u64 ux_task_load[NR_CPUS] = {0};
+u64 ux_load_ts[NR_CPUS] = {0};
+
+bool _slide_task_misfit(struct task_struct *p, int cpu) { return false; }
+u64 _slide_get_boost_load(int cpu) { return 0; }
+void _slide_find_start_cpu(struct root_domain *rd, struct task_struct *p, int *start_cpu) { }
+void slide_calc_boost_load(struct rq *rq, unsigned int *flag, int cpu) { }
+bool should_adjust_slide_task_placement(struct task_struct *p, int cpu) { return false; }
+bool keep_slide_nolimit(struct task_struct *p) { return false; }
+void sched_assist_adjust_slide_param(unsigned int *maxtime) { }
+
+int sched_frame_rate_handler(struct ctl_table *table, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+	int ret;
+
+	if (write && *ppos)
+		*ppos = 0;
+
+	ret = proc_dointvec(table, write, buffer, lenp, ppos);
+
+	if (write)
+		sched_assist_systrace(sysctl_frame_rate, "ux frate");
+
+	return ret;
+}
+
+int sysctl_sched_assist_input_boost_ctrl_handler(struct ctl_table *table, int write,
+	void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+	int result;
+	static DEFINE_MUTEX(sa_boost_mutex);
+
+	mutex_lock(&sa_boost_mutex);
+	result = proc_dointvec(table, write, buffer, lenp, ppos);
+	if (!write)
+		goto out;
+	sched_assist_input_boost_duration = jiffies_to_msecs(jiffies) + 1000 / sched_assist_ib_duration_coedecay;
+out:
+	mutex_unlock(&sa_boost_mutex);
+	return result;
+}
+
+int sysctl_sched_slide_boost_handler(struct ctl_table *table, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+	int ret;
+
+	if (write && *ppos)
+		*ppos = 0;
+
+	ret = proc_dointvec(table, write, buffer, lenp, ppos);
+
+	if (write)
+		sched_assist_systrace(sysctl_slide_boost_enabled, "ux slide");
+
+	return ret;
+}
+
+int sysctl_sched_boost_task_threshold_handler(struct ctl_table *table, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+	int ret;
+
+	if (write && *ppos)
+		*ppos = 0;
+
+	ret = proc_dointvec(table, write, buffer, lenp, ppos);
+
+	if (write)
+		sched_assist_systrace(sysctl_boost_task_threshold, "ux threshold");
+
+	return ret;
+}
+
+int sysctl_sched_animation_type_handler(struct ctl_table *table, int write, void __user *buffer, size_t *lenp, loff_t *ppos)
+{
+	int ret;
+
+	if (write && *ppos)
+		*ppos = 0;
+
+	ret = proc_dointvec(table, write, buffer, lenp, ppos);
+
+	if (write)
+		sched_assist_systrace(sysctl_animation_type, "ux anima");
+
+	return ret;
+}
+#endif /* !CONFIG_SCHED_WALT */

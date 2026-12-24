@@ -2509,6 +2509,13 @@ bool uclamp_boosted(struct task_struct *p);
 # define arch_scale_freq_invariant()	false
 #endif
 
+#ifndef arch_scale_freq_ref
+static inline unsigned long arch_scale_freq_ref(int cpu)
+{
+	return 0;
+}
+#endif
+
 #ifdef CONFIG_SMP
 static inline unsigned long capacity_orig_of(int cpu)
 {

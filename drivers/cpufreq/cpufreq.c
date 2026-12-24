@@ -542,6 +542,25 @@ unsigned int cpufreq_driver_resolve_freq(struct cpufreq_policy *policy,
 }
 EXPORT_SYMBOL_GPL(cpufreq_driver_resolve_freq);
 
+bool cpufreq_driver_test_flags(u16 flags)
+{
+	return cpufreq_driver && (cpufreq_driver->flags & flags);
+}
+
+/* No driver in this tree implements adjust_perf; the freq path is used. */
+void cpufreq_driver_adjust_perf(struct cpufreq_policy *policy,
+				unsigned long min_perf,
+				unsigned long target_perf,
+				unsigned long max_perf,
+				unsigned long capacity)
+{
+}
+
+bool cpufreq_driver_has_adjust_perf(void)
+{
+	return false;
+}
+
 unsigned int cpufreq_policy_transition_delay_us(struct cpufreq_policy *policy)
 {
 	unsigned int latency;

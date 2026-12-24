@@ -36,6 +36,11 @@ static inline unsigned long map_util_freq(unsigned long util,
 	return (freq + (freq >> 2)) * util / cap;
 }
 
+static inline unsigned long map_util_perf(unsigned long util)
+{
+	return util + (util >> 2);
+}
+
 #ifdef CONFIG_NONLINEAR_FREQ_CTL
 extern unsigned int capacity_margin;
 extern unsigned int mt_cpufreq_get_cpu_freq(int cpu, int idx);

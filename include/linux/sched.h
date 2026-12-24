@@ -503,6 +503,13 @@ struct sched_entity {
 	s64				vlag;
 	u64				vprot;
 	u64				slice;
+	/* augmented rbtree data (deadline-ordered tree) */
+	u64				min_vruntime;
+	u64				min_slice;
+	u64				max_slice;
+	unsigned char			sched_delayed;
+	unsigned char			custom_slice;
+	unsigned char			rel_deadline;
 	u64				prev_sum_exec_runtime;
 
 	u64				nr_migrations;

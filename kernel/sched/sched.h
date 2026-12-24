@@ -2516,6 +2516,7 @@ unsigned long cpu_util_cfs_boost(int cpu);
 unsigned long effective_cpu_util(int cpu, unsigned long util_cfs,
 				 unsigned long *min, unsigned long *max);
 
+void __setparam_fair(struct task_struct *p, const struct sched_attr *attr);
 unsigned long task_util_est(struct task_struct *p);
 unsigned int uclamp_task(struct task_struct *p);
 bool uclamp_latency_sensitive(struct task_struct *p);

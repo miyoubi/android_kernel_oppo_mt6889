@@ -1735,11 +1735,11 @@ int btmtk_load_code_from_bin(u8 **image, char *bin_name, struct device *dev,
 			break;
 		} else if (retry <= 0) {
 			*image = NULL;
-			BTMTK_INFO("%s: request_firmware %d times fail, maybe file not exist, err = %d",
+			BTMTK_DBG("%s: request_firmware %d times fail, maybe file not exist, err = %d",
 				__func__, 10, err);
 			return -1;
 		}
-		BTMTK_INFO("%s: request_firmware fail, maybe file not exist, err = %d, retry = %d",
+		BTMTK_DBG("%s: request_firmware fail, maybe file not exist, err = %d, retry = %d",
 			__func__, err, retry);
 		msleep(100);
 	} while (retry-- > 0);

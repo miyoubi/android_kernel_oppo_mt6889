@@ -14,6 +14,28 @@ static inline u32 scx_cpuperf_target(int cpu) { return 0; }
 static inline bool scx_switched_all(void) { return false; }
 static inline bool uclamp_rq_is_capped(struct rq *rq) { return false; }
 static void em_rebuild_sched_domains(void);
+/* MTK fpsgo hook: notified with (cluster, freq) on every update. */
+void (*cpufreq_notifier_fp)(int cluster_id, unsigned long freq);
+EXPORT_SYMBOL(cpufreq_notifier_fp);
+
+static inline void __cpufreq_notifier_fp(int cid, unsigned int next_f)
+{
+	if (cpufreq_notifier_fp)
+		cpufreq_notifier_fp(cid, next_f);
+}
+
+#if defined(OPLUS_FEATURE_SCHEDUTIL_USE_TL) && defined(CONFIG_SCHEDUTIL_USE_TL)
+bool capacity_margin_dvfs_changed = false;
+void set_capacity_margin_dvfs_changed(bool changed)
+{
+	capacity_margin_dvfs_changed = changed;
+}
+#endif
+
+static inline struct gov_attr_set *to_gov_attr_set(struct kobject *kobj)
+{
+	return container_of(kobj, struct gov_attr_set, kobj);
+}
 
 #define IOWAIT_BOOST_MIN	(SCHED_CAPACITY_SCALE / 8)
 
@@ -487,6 +509,8 @@ static void sugov_update_single_freq(struct update_util_data *hook, u64 time,
 		sugov_deferred_update(sg_policy);
 		raw_spin_unlock(&sg_policy->update_lock);
 	}
+
+	__cpufreq_notifier_fp(arch_cpu_cluster_id(sg_policy->policy->cpu), next_f);
 }
 
 static void sugov_update_single_perf(struct update_util_data *hook, u64 time,
@@ -568,6 +592,8 @@ sugov_update_shared(struct update_util_data *hook, u64 time, unsigned int flags)
 			cpufreq_driver_fast_switch(sg_policy->policy, next_f);
 		else
 			sugov_deferred_update(sg_policy);
+
+		__cpufreq_notifier_fp(arch_cpu_cluster_id(sg_policy->policy->cpu), next_f);
 	}
 unlock:
 	raw_spin_unlock(&sg_policy->update_lock);
@@ -665,7 +691,7 @@ static struct kobj_type sugov_tunables_ktype = {
 
 /********************** cpufreq governor interface *********************/
 
-static struct cpufreq_governor schedutil_gov;
+struct cpufreq_governor schedutil_gov;
 
 static struct sugov_policy *sugov_policy_alloc(struct cpufreq_policy *policy)
 {
@@ -955,7 +981,7 @@ static void sugov_limits(struct cpufreq_policy *policy)
 	WRITE_ONCE(sg_policy->limits_changed, true);
 }
 
-static struct cpufreq_governor schedutil_gov = {
+struct cpufreq_governor schedutil_gov = {
 	.name			= "schedutil",
 	.owner			= THIS_MODULE,
 	.dynamic_switching	= true,

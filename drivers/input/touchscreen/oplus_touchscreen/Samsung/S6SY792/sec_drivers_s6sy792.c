@@ -740,6 +740,24 @@ static bool sec_irq_disabled(struct chip_data_s6sy792 *chip_info)
     return irq_data && irqd_irq_disabled(irq_data);
 }
 
+/*
+ * The common driver frees our IRQ in tp_resume() before queueing the
+ * resume work. A freed IRQ is shut down (disabled bit set, depth 1) but
+ * no longer started or activated, so enable_irq() on it trips
+ * irq_startup(). Only enable an IRQ that is still started; the common
+ * driver re-requests a freed IRQ later in the resume flow.
+ */
+static bool sec_irq_can_enable(struct chip_data_s6sy792 *chip_info)
+{
+    struct irq_data *irq_data;
+
+    if (!sec_irq_disabled(chip_info))
+        return false;
+
+    irq_data = irq_get_irq_data(chip_info->client->irq);
+    return irq_data && irqd_is_started(irq_data);
+}
+
 static int sec_reset(void *chip_data)
 {
     int ret = -1;
@@ -839,7 +857,7 @@ static int sec_power_control(void *chip_data, bool enable)
         chip_info->is_power_down = false;
         sec_set_kernel_grip_para(chip_info->kernel_grip_para);
 	sec_set_grip_touch_direction(chip_info->touch_direction);
-        if (sec_irq_disabled(chip_info)) {
+        if (sec_irq_can_enable(chip_info)) {
             enable_irq(chip_info->client->irq);
         }
     } else {

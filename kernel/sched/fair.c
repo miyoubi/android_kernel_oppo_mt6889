@@ -623,6 +623,9 @@ static void update_min_vruntime(struct cfs_rq *cfs_rq)
 /*
  * Enqueue an entity into the rb-tree:
  */
+static void sum_w_vruntime_add(struct cfs_rq *cfs_rq, struct sched_entity *se);
+static void sum_w_vruntime_sub(struct cfs_rq *cfs_rq, struct sched_entity *se);
+
 static void __enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
 	struct rb_node **link = &cfs_rq->tasks_timeline.rb_root.rb_node;
@@ -651,6 +654,7 @@ static void __enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 		}
 	}
 
+	sum_w_vruntime_add(cfs_rq, se);
 	rb_link_node(&se->run_node, parent, link);
 	rb_insert_color_cached(&se->run_node,
 			       &cfs_rq->tasks_timeline, leftmost);
@@ -662,6 +666,7 @@ static void __dequeue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	dequeue_locking_entity(cfs_rq, se);
 #endif
 	rb_erase_cached(&se->run_node, &cfs_rq->tasks_timeline);
+	sum_w_vruntime_sub(cfs_rq, se);
 }
 
 struct sched_entity *__pick_first_entity(struct cfs_rq *cfs_rq)
@@ -682,6 +687,263 @@ static struct sched_entity *__pick_next_entity(struct sched_entity *se)
 		return NULL;
 
 	return rb_entry(next, struct sched_entity, run_node);
+}
+
+static inline u64 calc_delta_fair(u64 delta, struct sched_entity *se);
+
+/* ---- EEVDF (mainline 6.6+) backport, vruntime-ordered tree variant ---- */
+
+/* from mainline fair.c: wrapping vruntime comparisons */
+extern void __BUILD_BUG_vruntime_cmp(void);
+#define vruntime_cmp(A, CMP_STR, B) ({				\
+	int __res = 0;						\
+								\
+	if (!__builtin_strcmp(CMP_STR, "<")) {			\
+		__res = ((s64)((A)-(B)) < 0);			\
+	} else if (!__builtin_strcmp(CMP_STR, "<=")) {		\
+		__res = ((s64)((A)-(B)) <= 0);			\
+	} else if (!__builtin_strcmp(CMP_STR, ">")) {		\
+		__res = ((s64)((A)-(B)) > 0);			\
+	} else if (!__builtin_strcmp(CMP_STR, ">=")) {		\
+		__res = ((s64)((A)-(B)) >= 0);			\
+	} else {						\
+		__BUILD_BUG_vruntime_cmp();			\
+	}							\
+								\
+	__res;							\
+})
+
+extern void __BUILD_BUG_vruntime_op(void);
+#define vruntime_op(A, OP_STR, B) ({				\
+	s64 __res = 0;						\
+								\
+	if (!__builtin_strcmp(OP_STR, "-")) {			\
+		__res = (s64)((A)-(B));				\
+	} else {						\
+		__BUILD_BUG_vruntime_op();			\
+	}							\
+								\
+	__res;						\
+})
+
+unsigned int sysctl_sched_base_slice = 700000ULL;
+
+#define __node_2_se(node) rb_entry((node), struct sched_entity, run_node)
+
+static inline bool deadline_before(const struct sched_entity *a,
+				 const struct sched_entity *b)
+{
+	return vruntime_cmp(a->deadline, "<", b->deadline);
+}
+
+static inline s64 entity_key(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	return vruntime_op(se->vruntime, "-", cfs_rq->zero_vruntime);
+}
+
+static inline unsigned long avg_vruntime_weight(struct cfs_rq *cfs_rq, unsigned long w)
+{
+#ifdef CONFIG_64BIT
+	if (cfs_rq->sum_shift)
+		w = max(2UL, w >> cfs_rq->sum_shift);
+#endif
+	return w;
+}
+
+static void __sum_w_vruntime_add(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	unsigned long weight = avg_vruntime_weight(cfs_rq, se->load.weight);
+	s64 key = entity_key(cfs_rq, se);
+
+	cfs_rq->sum_w_vruntime += key * weight;
+	cfs_rq->sum_weight += weight;
+}
+
+static void sum_w_vruntime_add(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	__sum_w_vruntime_add(cfs_rq, se);
+}
+
+static void sum_w_vruntime_sub(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	unsigned long weight = avg_vruntime_weight(cfs_rq, se->load.weight);
+	s64 key = entity_key(cfs_rq, se);
+
+	cfs_rq->sum_w_vruntime -= key * weight;
+	cfs_rq->sum_weight -= weight;
+}
+
+static inline void update_zero_vruntime(struct cfs_rq *cfs_rq, s64 delta)
+{
+	cfs_rq->sum_w_vruntime -= cfs_rq->sum_weight * delta;
+	cfs_rq->zero_vruntime += delta;
+}
+
+u64 avg_vruntime(struct cfs_rq *cfs_rq)
+{
+	struct sched_entity *curr = cfs_rq->curr;
+	long weight = cfs_rq->sum_weight;
+	s64 delta = 0;
+
+	if (curr && !curr->on_rq)
+		curr = NULL;
+
+	if (weight) {
+		s64 runtime = cfs_rq->sum_w_vruntime;
+
+		if (curr) {
+			unsigned long w = avg_vruntime_weight(cfs_rq, curr->load.weight);
+
+			runtime += entity_key(cfs_rq, curr) * w;
+			weight += w;
+		}
+
+		if (runtime < 0)
+			runtime -= (weight - 1);
+
+		delta = div64_long(runtime, weight);
+	} else if (curr) {
+		delta = curr->vruntime - cfs_rq->zero_vruntime;
+	}
+
+	update_zero_vruntime(cfs_rq, delta);
+
+	return cfs_rq->zero_vruntime;
+}
+
+static s64 entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se, u64 avruntime)
+{
+	u64 max_slice = sysctl_sched_base_slice + TICK_NSEC;
+	s64 vlag, limit;
+
+	vlag = avruntime - se->vruntime;
+	limit = calc_delta_fair(max_slice, se);
+
+	return clamp(vlag, -limit, limit);
+}
+
+static bool update_entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	u64 avruntime = avg_vruntime(cfs_rq);
+	s64 vlag = entity_lag(cfs_rq, se, avruntime);
+
+	se->vlag = vlag;
+
+	return avruntime - vlag != se->vruntime;
+}
+
+static int vruntime_eligible(struct cfs_rq *cfs_rq, u64 vruntime)
+{
+	struct sched_entity *curr = cfs_rq->curr;
+	s64 key, avg = cfs_rq->sum_w_vruntime;
+	long load = cfs_rq->sum_weight;
+
+	if (curr && curr->on_rq) {
+		unsigned long weight = avg_vruntime_weight(cfs_rq, curr->load.weight);
+
+		avg += entity_key(cfs_rq, curr) * weight;
+		load += weight;
+	}
+
+	key = vruntime_op(vruntime, "-", cfs_rq->zero_vruntime);
+
+#ifdef CONFIG_64BIT
+	{
+		s64 rhs;
+
+		if (check_mul_overflow(key, load, &rhs))
+			return key <= 0;
+
+		return avg >= rhs;
+	}
+#else
+	return avg >= key * load;
+#endif
+}
+
+int entity_eligible(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	return vruntime_eligible(cfs_rq, se->vruntime);
+}
+
+static bool update_deadline(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	if (vruntime_cmp(se->vruntime, "<", se->deadline))
+		return false;
+
+	se->slice = sysctl_sched_base_slice;
+	se->deadline = se->vruntime + calc_delta_fair(se->slice, se);
+	avg_vruntime(cfs_rq);
+
+	return true;
+}
+
+static inline void set_protect_slice(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	u64 slice = sysctl_sched_base_slice;
+	u64 vprot = se->deadline;
+
+	slice = min(slice, se->slice);
+
+	if (slice != se->slice)
+		vprot = min_vruntime(vprot, se->vruntime + calc_delta_fair(slice, se));
+
+	se->vprot = vprot;
+}
+
+static inline void update_protect_slice(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+	u64 vruntime = min_vruntime(se->vruntime, avg_vruntime(cfs_rq));
+	u64 slice = sysctl_sched_base_slice;
+	u64 vprot;
+
+	slice = min(slice, se->slice);
+	vprot = min_vruntime(se->vprot, vruntime + calc_delta_fair(slice, se));
+
+	se->vprot = vprot;
+}
+
+static inline bool protect_slice(struct sched_entity *se)
+{
+	return vruntime_cmp(se->vruntime, "<", se->vprot);
+}
+
+/*
+ * EEVDF selection on the vruntime-ordered tree: scan eligible entities
+ * for the earliest deadline (mainline uses an augmented deadline tree;
+ * ordering here is by vruntime so all candidates must be visited).
+ */
+static struct sched_entity *pick_eevdf(struct cfs_rq *cfs_rq, bool protect)
+{
+	struct sched_entity *se, *curr = cfs_rq->curr, *best = NULL;
+	struct rb_node *node;
+
+	if (!cfs_rq->nr_running)
+		return NULL;
+
+	if (cfs_rq->nr_running == 1)
+		return curr && curr->on_rq ? curr : __pick_first_entity(cfs_rq);
+
+	if (curr && (!curr->on_rq || !entity_eligible(cfs_rq, curr)))
+		curr = NULL;
+
+	if (curr && protect && protect_slice(curr))
+		return curr;
+
+	for (node = rb_first_cached(&cfs_rq->tasks_timeline); node; node = rb_next(node)) {
+		se = __node_2_se(node);
+
+		if (!entity_eligible(cfs_rq, se))
+			continue;
+
+		if (!best || deadline_before(se, best))
+			best = se;
+	}
+
+	if (!best || (curr && deadline_before(curr, best)))
+		best = curr;
+
+	return best;
 }
 
 #ifdef CONFIG_SCHED_DEBUG
@@ -4319,8 +4581,11 @@ enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 	check_schedstat_required();
 	update_stats_enqueue(cfs_rq, se, flags);
 	check_spread(cfs_rq, se);
-	if (!curr)
+	if (!curr) {
+		se->slice = sysctl_sched_base_slice;
+		se->deadline = se->vruntime + calc_delta_fair(se->slice, se);
 		__enqueue_entity(cfs_rq, se);
+	}
 	se->on_rq = 1;
 
 	if (cfs_rq->nr_running == 1) {
@@ -4402,6 +4667,9 @@ dequeue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 	update_stats_dequeue(cfs_rq, se, flags);
 
 	clear_buddies(cfs_rq, se);
+
+	if (flags & DEQUEUE_SLEEP)
+		update_entity_lag(cfs_rq, se);
 
 	if (se != cfs_rq->curr)
 		__dequeue_entity(cfs_rq, se);
@@ -4493,6 +4761,12 @@ set_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	update_stats_curr_start(cfs_rq, se);
 	cfs_rq->curr = se;
 
+	if (!se->slice) {
+		se->slice = sysctl_sched_base_slice;
+		se->deadline = se->vruntime + calc_delta_fair(se->slice, se);
+	}
+	set_protect_slice(cfs_rq, se);
+
 	/*
 	 * Track our maximum slice length, if the CPU's load is at
 	 * least twice that of our own weight (i.e. dont track it
@@ -4520,8 +4794,11 @@ wakeup_preempt_entity(struct sched_entity *curr, struct sched_entity *se);
 static struct sched_entity *
 pick_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *curr)
 {
-	struct sched_entity *left = __pick_first_entity(cfs_rq);
+	struct sched_entity *left = pick_eevdf(cfs_rq, true);
 	struct sched_entity *se;
+
+	if (!left)
+		left = __pick_first_entity(cfs_rq);
 
 	/*
 	 * If curr is set we have to see if its left of the leftmost entity
@@ -4614,6 +4891,12 @@ entity_tick(struct cfs_rq *cfs_rq, struct sched_entity *curr, int queued)
 	 */
 	update_load_avg(cfs_rq, curr, UPDATE_TG);
 	update_cfs_group(curr);
+
+	if (update_deadline(cfs_rq, curr)) {
+		resched_curr(rq_of(cfs_rq));
+		return;
+	}
+	update_protect_slice(cfs_rq, curr);
 
 #ifdef CONFIG_SCHED_HRTICK
 	/*
@@ -8440,6 +8723,12 @@ static void check_preempt_wakeup(struct rq *rq, struct task_struct *p, int wake_
 	else if (test_task_ux(curr))
 		return;
 #endif /* OPLUS_FEATURE_SCHED_ASSIST */
+	if (entity_eligible(cfs_rq_of(se), pse) && deadline_before(pse, se)) {
+		if (!next_buddy_marked)
+			set_next_buddy(pse);
+		goto preempt;
+	}
+
 	if (wakeup_preempt_entity(se, pse) == 1) {
 		/*
 		 * Bias pick_next to pick the sched entity that is

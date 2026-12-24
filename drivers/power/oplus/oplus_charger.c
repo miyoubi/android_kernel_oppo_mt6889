@@ -4365,12 +4365,12 @@ int oplus_chg_parse_charger_dt(struct oplus_chg_chip *chip)
 
 	rc = of_property_read_u32(node, "qcom,temp_cold_vfloat_mv", &chip->limits.temp_cold_vfloat_mv);
 	if (rc < 0) {
-		chg_err(" temp_cold_vfloat_mv fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_cold_vfloat_mv fail\n", __func__);
 	}
 	rc = of_property_read_u32(node, "qcom,temp_cold_fastchg_current_ma",
 				  &chip->limits.temp_cold_fastchg_current_ma);
 	if (rc < 0) {
-		chg_err(" temp_cold_fastchg_current_ma fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_cold_fastchg_current_ma fail\n", __func__);
 	}
 	rc = of_property_read_u32(node, "qcom,temp_cold_fastchg_current_ma_high",
 				  &chip->limits.temp_cold_fastchg_current_ma_high);
@@ -4413,7 +4413,7 @@ int oplus_chg_parse_charger_dt(struct oplus_chg_chip *chip)
 	rc = of_property_read_u32(node, "qcom,temp_freeze_fastchg_current_ma",
 				  &chip->limits.temp_freeze_fastchg_current_ma);
 	if (rc < 0) {
-		chg_err(" temp_freeze_fastchg_current_ma fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_freeze_fastchg_current_ma fail\n", __func__);
 	}
 	rc = of_property_read_u32(node, "qcom,temp_freeze_fastchg_current_ma_high",
 				  &chip->limits.temp_freeze_fastchg_current_ma_high);
@@ -4610,7 +4610,7 @@ int oplus_chg_parse_charger_dt(struct oplus_chg_chip *chip)
 	/*16~45 C*/
 	rc = of_property_read_u32(node, "qcom,normal_bat_decidegc", &chip->limits.normal_bat_decidegc);
 	if (rc < 0) {
-		chg_err(" normal_bat_decidegc fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] normal_bat_decidegc fail\n", __func__);
 	}
 	rc = of_property_read_u32(node, "qcom,temp_normal_fastchg_current_ma",
 				  &chip->limits.temp_normal_fastchg_current_ma);
@@ -4635,105 +4635,105 @@ int oplus_chg_parse_charger_dt(struct oplus_chg_chip *chip)
 	/* 16C ~ 22C */
 	rc = of_property_read_u32(node, "qcom,normal_phase1_bat_decidegc", &chip->limits.normal_phase1_bat_decidegc);
 	if (rc < 0) {
-		chg_err(" normal_phase1_bat_decidegc fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] normal_phase1_bat_decidegc fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase1_vfloat_mv",
 				  &chip->limits.temp_normal_phase1_vfloat_mv);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase1_vfloat_mv fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase1_vfloat_mv fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase1_fastchg_current_ma",
 				  &chip->limits.temp_normal_phase1_fastchg_current_ma);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase1_fastchg_current_ma fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase1_fastchg_current_ma fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,normal_phase2_bat_decidegc", &chip->limits.normal_phase2_bat_decidegc);
 	if (rc < 0) {
-		chg_err(" normal_phase2_bat_decidegc fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] normal_phase2_bat_decidegc fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase2_vfloat_mv",
 				  &chip->limits.temp_normal_phase2_vfloat_mv);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase2_vfloat_mv fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase2_vfloat_mv fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase2_fastchg_current_ma_high",
 				  &chip->limits.temp_normal_phase2_fastchg_current_ma_high);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase2_fastchg_current_ma_high fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase2_fastchg_current_ma_high fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase2_fastchg_current_ma_low",
 				  &chip->limits.temp_normal_phase2_fastchg_current_ma_low);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase2_fastchg_current_ma_low fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase2_fastchg_current_ma_low fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,normal_phase3_bat_decidegc", &chip->limits.normal_phase3_bat_decidegc);
 	if (rc < 0) {
-		chg_err(" normal_phase3_bat_decidegc fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] normal_phase3_bat_decidegc fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase3_vfloat_mv",
 				  &chip->limits.temp_normal_phase3_vfloat_mv);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase3_vfloat_mv fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase3_vfloat_mv fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase3_fastchg_current_ma_high",
 				  &chip->limits.temp_normal_phase3_fastchg_current_ma_high);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase3_fastchg_current_ma_high fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase3_fastchg_current_ma_high fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase3_fastchg_current_ma_low",
 				  &chip->limits.temp_normal_phase3_fastchg_current_ma_low);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase3_fastchg_current_ma_low fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase3_fastchg_current_ma_low fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,normal_phase4_bat_decidegc", &chip->limits.normal_phase4_bat_decidegc);
 	if (rc < 0) {
-		chg_err(" normal_phase4_bat_decidegc fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] normal_phase4_bat_decidegc fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase4_vfloat_mv",
 				  &chip->limits.temp_normal_phase4_vfloat_mv);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase4_vfloat_mv fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase4_vfloat_mv fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase4_fastchg_current_ma_high",
 				  &chip->limits.temp_normal_phase4_fastchg_current_ma_high);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase4_fastchg_current_ma_high fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase4_fastchg_current_ma_high fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase4_fastchg_current_ma_low",
 				  &chip->limits.temp_normal_phase4_fastchg_current_ma_low);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase4_fastchg_current_ma_low fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase4_fastchg_current_ma_low fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,normal_phase5_bat_decidegc", &chip->limits.normal_phase5_bat_decidegc);
 	if (rc < 0) {
-		chg_err(" normal_phase5_bat_decidegc fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] normal_phase5_bat_decidegc fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase5_vfloat_mv",
 				  &chip->limits.temp_normal_phase5_vfloat_mv);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase5_vfloat_mv fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase5_vfloat_mv fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,temp_normal_phase5_fastchg_current_ma",
 				  &chip->limits.temp_normal_phase5_fastchg_current_ma);
 	if (rc < 0) {
-		chg_err(" temp_normal_phase5_fastchg_current_ma fail\n");
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] temp_normal_phase5_fastchg_current_ma fail\n", __func__);
 	}
 
 	rc = of_property_read_u32(node, "qcom,normal_phase6_bat_decidegc", &chip->limits.normal_phase6_bat_decidegc);
@@ -5556,12 +5556,12 @@ int oplus_chg_parse_charger_dt(struct oplus_chg_chip *chip)
 
 	rc = of_property_count_elems_of_size(node, "usbtemp_curr_table", sizeof(u32));
 	if (rc < 0 || rc > (USBTEMP_CURR_TABLE_MAX * 2))
-		charger_xlog_printk(CHG_LOG_CRTI, "Count usbtemp_curr_table failed, rc = %d\n", rc);
+		printk(KERN_DEBUG "[OPLUS_CHG][%s] Count usbtemp_curr_table failed, rc = %d\n", __func__, rc);
 	else {
 		length = rc;
 		rc = of_property_read_u32_array(node, "usbtemp_curr_table", (u32 *)temp_curr_table, length);
 		if (rc)
-			charger_xlog_printk(CHG_LOG_CRTI, "Read usbtemp_curr_table failed, rc = %d\n", rc);
+			printk(KERN_DEBUG "[OPLUS_CHG][%s] Read usbtemp_curr_table failed, rc = %d\n", __func__, rc);
 		else {
 			for (i = 0; i < length / 2; i++) {
 				charger_xlog_printk(CHG_LOG_CRTI, "temp_curr_table[%d, %d]\n",

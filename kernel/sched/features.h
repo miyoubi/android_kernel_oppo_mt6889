@@ -139,3 +139,16 @@ SCHED_FEAT(SUGOV_RT_MAX_FREQ, false)
  * RT class.
  */
 SCHED_FEAT(SCHEDTUNE_BOOST_HOLD_ALL, false)
+
+/*
+ * Delay dequeue of ineligible sleeping tasks: keep them on the
+ * runqueue (marked sched_delayed) instead of dequeue/requeue churn
+ * for short sleeps. They rejoin runnable accounting on wakeup.
+ */
+SCHED_FEAT(DELAY_DEQUEUE, true)
+
+/* Clip delayed entities' lag at zero on dequeue/wakeup. */
+SCHED_FEAT(DELAY_ZERO, true)
+
+/* Preserve relative deadline across dequeue/enqueue (EEVDF). */
+SCHED_FEAT(PLACE_REL_DEADLINE, true)

@@ -2496,6 +2496,20 @@ static inline bool uclamp_is_used(void)
 }
 #endif /* CONFIG_UCLAMP_TASK */
 
+static inline unsigned long uclamp_rq_get(struct rq *rq,
+					   enum uclamp_id clamp_id)
+{
+#ifdef CONFIG_UCLAMP_TASK_GROUP
+	return READ_ONCE(rq->uclamp[clamp_id].value);
+#else
+	return clamp_id == UCLAMP_MIN ? 0 : SCHED_CAPACITY_SCALE;
+#endif
+}
+
+unsigned long cpu_util_cfs_boost(int cpu);
+unsigned long effective_cpu_util(int cpu, unsigned long util_cfs,
+				 unsigned long *min, unsigned long *max);
+
 unsigned long task_util_est(struct task_struct *p);
 unsigned int uclamp_task(struct task_struct *p);
 bool uclamp_latency_sensitive(struct task_struct *p);

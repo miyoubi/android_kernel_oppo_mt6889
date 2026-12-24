@@ -60,3 +60,13 @@ int set_task_boost(int boost, u64 period)
 	return -EINVAL;
 }
 EXPORT_SYMBOL_GPL(set_task_boost);
+
+/*
+ * sched_assist_slide_v1.o defines these only with CONFIG_SCHED_WALT,
+ * but tune.o / sched_assist_common.o reference them unconditionally.
+ * Provide defaults (matching slide_v1) when WALT is off (PELT build).
+ */
+#ifndef CONFIG_SCHED_WALT
+int sysctl_slide_boost_enabled;
+int sysctl_boost_task_threshold = 51;
+#endif

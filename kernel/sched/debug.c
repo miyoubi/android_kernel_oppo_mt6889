@@ -401,6 +401,7 @@ static void print_cfs_group_stats(struct seq_file *m, int cpu, struct task_group
 
 	PN(se->exec_start);
 	PN(se->vruntime);
+	PN(se->deadline);
 	PN(se->sum_exec_runtime);
 
 	if (schedstat_enabled()) {
@@ -422,6 +423,9 @@ static void print_cfs_group_stats(struct seq_file *m, int cpu, struct task_group
 	P(se->avg.load_avg);
 	P(se->avg.util_avg);
 	P(se->avg.runnable_load_avg);
+	P(se->slice);
+	P(se->vprot);
+	P(se->vlag);
 #endif
 
 #undef PN_SCHEDSTAT
@@ -523,6 +527,9 @@ void print_cfs_rq(struct seq_file *m, int cpu, struct cfs_rq *cfs_rq)
 	struct rq *rq = cpu_rq(cpu);
 	struct sched_entity *last;
 	unsigned long flags;
+	s64 sum_w_vruntime;
+	unsigned long sum_weight;
+	u64 zero_vruntime;
 
 #ifdef CONFIG_FAIR_GROUP_SCHED
 	SEQ_printf(m, "\n");
@@ -542,6 +549,9 @@ void print_cfs_rq(struct seq_file *m, int cpu, struct cfs_rq *cfs_rq)
 		max_vruntime = last->vruntime;
 	min_vruntime = cfs_rq->min_vruntime;
 	rq0_min_vruntime = cpu_rq(0)->cfs.min_vruntime;
+	sum_w_vruntime = cfs_rq->sum_w_vruntime;
+	sum_weight = cfs_rq->sum_weight;
+	zero_vruntime = cfs_rq->zero_vruntime;
 	raw_spin_unlock_irqrestore(&rq->lock, flags);
 	SEQ_printf(m, "  .%-30s: %Ld.%06ld\n", "MIN_vruntime",
 			SPLIT_NS(MIN_vruntime));
@@ -569,6 +579,11 @@ void print_cfs_rq(struct seq_file *m, int cpu, struct cfs_rq *cfs_rq)
 			cfs_rq->avg.util_avg);
 	SEQ_printf(m, "  .%-30s: %u\n", "util_est_enqueued",
 			cfs_rq->avg.util_est.enqueued);
+	SEQ_printf(m, "  .%-30s: %lld\n", "sum_w_vruntime",
+			(long long)sum_w_vruntime);
+	SEQ_printf(m, "  .%-30s: %lu\n", "sum_weight", sum_weight);
+	SEQ_printf(m, "  .%-30s: %Ld.%06ld\n", "zero_vruntime",
+			SPLIT_NS(zero_vruntime));
 	SEQ_printf(m, "  .%-30s: %ld\n", "removed.load_avg",
 			cfs_rq->removed.load_avg);
 	SEQ_printf(m, "  .%-30s: %ld\n", "removed.util_avg",
@@ -971,6 +986,10 @@ void proc_sched_show_task(struct task_struct *p, struct pid_namespace *ns,
 
 	P(se.load.weight);
 	P(se.runnable_weight);
+	P(se.deadline);
+	P(se.slice);
+	P(se.vprot);
+	P(se.vlag);
 #ifdef CONFIG_SMP
 	P(se.avg.load_sum);
 	P(se.avg.runnable_load_sum);

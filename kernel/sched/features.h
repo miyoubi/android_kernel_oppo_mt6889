@@ -11,6 +11,39 @@ SCHED_FEAT(GENTLE_FAIR_SLEEPERS, true)
  * tasks
  */
 SCHED_FEAT(START_DEBIT, true)
+/*
+ * Using the avg_vruntime, do the right thing and preserve lag across
+ * sleep+wake cycles. EEVDF placement strategy #1, #2 if disabled.
+ */
+SCHED_FEAT(PLACE_LAG, true)
+/*
+ * Give new tasks half a slice to ease into the competition.
+ */
+SCHED_FEAT(PLACE_DEADLINE_INITIAL, true)
+/*
+ * Preserve relative virtual deadline on 'migration'.
+ */
+SCHED_FEAT(PLACE_REL_DEADLINE, true)
+/*
+ * Inhibit (wakeup) preemption until the current task has either matched the
+ * 0-lag point or until it has exhausted its slice.
+ */
+SCHED_FEAT(RUN_TO_PARITY, true)
+/*
+ * Allow wakeup of tasks with a shorter slice to cancel RUN_TO_PARITY for
+ * current.
+ */
+SCHED_FEAT(PREEMPT_SHORT, true)
+/*
+ * Allow completely ignoring cfs_rq->next; which can be set from various
+ * places (NEXT_BUDDY, yield_to_task()). Delayed dequeue is not
+ * supported on this 4.19 core (no DEQUEUE_DELAYED), keep disabled.
+ */
+SCHED_FEAT(PICK_BUDDY, true)
+SCHED_FEAT(DELAY_DEQUEUE, false)
+SCHED_FEAT(DELAY_ZERO, false)
+SCHED_FEAT(PARANOID_AVG, false)
+
 
 /*
  * Prefer to schedule the task we woke last (assuming it failed

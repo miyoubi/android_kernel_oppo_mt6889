@@ -150,6 +150,10 @@ static bool sugov_should_update_freq(struct sugov_policy *sg_policy, u64 time)
 	if (sg_policy->flags & SCHED_CPUFREQ_BOOST)
 		return true;
 #endif /* OPLUS_FEATURE_SCHED_ASSIST */
+	/* if capped by uclamp_max, always update to be in compliance */
+	if (uclamp_rq_is_capped(cpu_rq(sg_policy->policy->cpu)))
+		return true;
+
 	delta_ns = time - sg_policy->last_freq_update_time;
 	return delta_ns >= sg_policy->min_rate_limit_ns;
 }

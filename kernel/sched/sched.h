@@ -328,6 +328,7 @@ extern int  sched_dl_global_validate(void);
 extern void sched_dl_do_global(void);
 extern int  sched_dl_overflow(struct task_struct *p, int policy, const struct sched_attr *attr);
 extern void __setparam_dl(struct task_struct *p, const struct sched_attr *attr);
+extern void __setparam_fair(struct task_struct *p, const struct sched_attr *attr);
 extern void __getparam_dl(struct task_struct *p, struct sched_attr *attr);
 extern bool __checkparam_dl(const struct sched_attr *attr);
 extern bool dl_param_changed(struct task_struct *p, const struct sched_attr *attr);
@@ -514,6 +515,10 @@ struct cfs_rq {
 
 	u64			exec_clock;
 	u64			min_vruntime;
+	s64			sum_w_vruntime;
+	unsigned long		sum_weight;
+	u64			zero_vruntime;
+	unsigned int		sum_shift;
 #ifndef CONFIG_64BIT
 	u64			min_vruntime_copy;
 #endif
@@ -1612,7 +1617,7 @@ enum {
  * To support run-time toggling of sched features, all the translation units
  * (but core.c) reference the sysctl_sched_features defined in core.c.
  */
-extern const_debug unsigned int sysctl_sched_features;
+extern const_debug unsigned long sysctl_sched_features;
 
 #ifdef CONFIG_JUMP_LABEL
 #define SCHED_FEAT(name, enabled)					\
@@ -1642,7 +1647,7 @@ extern struct static_key sched_feat_keys[__SCHED_FEAT_NR];
  */
 #define SCHED_FEAT(name, enabled)	\
 	(1UL << __SCHED_FEAT_##name) * enabled |
-static const_debug __maybe_unused unsigned int sysctl_sched_features =
+static const_debug __maybe_unused unsigned long sysctl_sched_features =
 #include "features.h"
 	0;
 #undef SCHED_FEAT
@@ -1749,6 +1754,9 @@ extern const u32		sched_prio_to_wmult[40];
 #else
 #define ENQUEUE_MIGRATED	0x00
 #endif
+
+#define ENQUEUE_INITIAL		0x80
+#define ENQUEUE_QUEUED		0x100
 
 #define RETRY_TASK		((void *)-1UL)
 
@@ -2571,6 +2579,24 @@ static inline unsigned long cpu_util_dl(struct rq *rq)
 static inline unsigned long cpu_util_rt(struct rq *rq)
 {
 	return READ_ONCE(rq->avg_rt.util_avg);
+}
+
+static inline bool uclamp_rq_is_capped(struct rq *rq)
+{
+#ifdef CONFIG_UCLAMP_TASK
+	unsigned long rq_util;
+	unsigned long max_util;
+
+	if (!uclamp_is_used())
+		return false;
+
+	rq_util = cpu_util_cfs(rq) + cpu_util_rt(rq);
+	max_util = READ_ONCE(rq->uclamp[UCLAMP_MAX].value);
+
+	return max_util != SCHED_CAPACITY_SCALE && rq_util >= max_util;
+#else
+	return false;
+#endif
 }
 
 #else /* CONFIG_CPU_FREQ_GOV_SCHEDUTIL */

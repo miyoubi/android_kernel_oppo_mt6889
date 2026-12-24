@@ -546,7 +546,7 @@ bool ufstw_need_flush(struct ufsf_feature *ufsf)
 				  QUERY_ATTR_CUR_TW_BUF_SIZE,
 				  idx,
 				  &tw->tw_current_tw_buffer_size)) {
-		ERR_MSG("ERROR: get current tw buffer size error");
+		printk_ratelimited(KERN_WARNING "%s:%d ERROR: get current tw buffer size error\n", __func__, __LINE__);
 		goto out_put;
 	}
 
@@ -558,7 +558,7 @@ bool ufstw_need_flush(struct ufsf_feature *ufsf)
 				  QUERY_ATTR_IDN_TW_BUF_SIZE,
 				  idx,
 				  &tw->tw_available_buffer_size)) {
-		ERR_MSG("ERROR: get available tw buffer size error");
+		printk_ratelimited(KERN_WARNING "%s:%d ERROR: get available tw buffer size error\n", __func__, __LINE__);
 		goto out_put;
 	}
 

@@ -148,7 +148,7 @@ int ufsf_query_attr_retry(struct ufs_hba *hba, enum query_opcode opcode,
 			break;
 	}
 	if (ret)
-		dev_err(hba->dev,
+		dev_err_ratelimited(hba->dev,
 			"%s: query attr, opcode %d, idn %d, failed with error %d after %d retires\n",
 			__func__, opcode, idn, ret, retries);
 	return ret;

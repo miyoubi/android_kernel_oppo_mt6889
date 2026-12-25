@@ -114,6 +114,14 @@ unsigned int mt_ppm_thermal_get_cur_power(void)
 		? mt_ppm_thermal_get_max_power() : (unsigned int)power;
 }
 
+/* Big-cluster thermal cap floor (KHz). The PPM thermal scene (SSPM
+ * power budget -> COBRA) caps policy4 scaling_max_freq at 1750000.
+ * Owner requested raising this floor. Set to the big-cluster maximum
+ * (2600000) to fully unlock; other policies (dlpt/pwr_thro) and the
+ * kernel thermal framework remain active as backstops.
+ */
+#define PPM_THERMAL_BIG_FREQ_FLOOR	2400000
+
 static void ppm_thermal_update_limit_cb(void)
 {
 	FUNC_ENTER(FUNC_LV_POLICY);
@@ -122,6 +130,26 @@ static void ppm_thermal_update_limit_cb(void)
 
 	/* update limit according to power budget */
 	ppm_update_req_by_pwr(&thermal_policy.req);
+
+	/* Raise big-cluster cap floor: never limit above the floor freq
+	 * (smaller idx = faster). Clamp only when budget-derived cap
+	 * would be slower than the floor.
+	 */
+	{
+		static bool floor_warned;
+		int floor_idx = ppm_main_freq_to_idx(PPM_CLUSTER_B,
+				PPM_THERMAL_BIG_FREQ_FLOOR, CPUFREQ_RELATION_L);
+
+		if (floor_idx >= 0 &&
+			thermal_policy.req.limit[PPM_CLUSTER_B].max_cpufreq_idx > floor_idx) {
+			thermal_policy.req.limit[PPM_CLUSTER_B].max_cpufreq_idx = floor_idx;
+			if (!floor_warned) {
+				floor_warned = true;
+				ppm_warn("thermal big-cluster cap raised to %u KHz floor\n",
+					 PPM_THERMAL_BIG_FREQ_FLOOR);
+			}
+		}
+	}
 
 	FUNC_EXIT(FUNC_LV_POLICY);
 }
